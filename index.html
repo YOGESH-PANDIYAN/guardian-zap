@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guardian ZAP — Automated Web Vulnerability Scanner</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:          #f8f9fb;
+      --surface:     #ffffff;
+      --border:      #e2e6ec;
+      --primary:     #1a56db;
+      --primary-dark:#1341b0;
+      --danger:      #e02424;
+      --success:     #057a55;
+      --text:        #111827;
+      --text-2:      #4b5563;
+      --text-3:      #9ca3af;
+      --shadow:      0 1px 3px rgba(0,0,0,.08);
+      --shadow-md:   0 4px 20px rgba(0,0,0,.1);
+    }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+
+    /* NAV */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      background: rgba(255,255,255,.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 48px; height: 64px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo { font-size: 1.25rem; font-weight: 700; color: var(--text); letter-spacing: -.5px; }
+    .logo span { color: var(--primary); }
+    .nav-center { font-size: .8rem; color: var(--text-3); font-weight: 500; }
+    #zap-badge { display: flex; align-items: center; gap: 7px; font-size: .8rem; font-weight: 500; color: var(--text-2); }
+    #zap-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); transition: background .3s; flex-shrink: 0; }
+    #zap-dot.online  { background: #10b981; animation: pulse 2s infinite; }
+    #zap-dot.offline { background: var(--danger); }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.4;} }
+
+    /* HERO */
+    .hero {
+      min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 120px 24px 80px; text-align: center;
+      background: linear-gradient(160deg, #eef2ff 0%, #f8f9fb 55%, #f0fdf4 100%);
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #eff6ff; border: 1px solid #bfdbfe;
+      border-radius: 999px; padding: 6px 16px;
+      font-size: .78rem; font-weight: 600; color: var(--primary);
+      margin-bottom: 32px;
+    }
+    .hero-badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+    h1 {
+      font-size: clamp(2.4rem, 6vw, 4.5rem);
+      font-weight: 700; line-height: 1.1;
+      letter-spacing: -1.5px; margin-bottom: 20px;
+      max-width: 720px;
+    }
+    h1 em { font-style: normal; color: var(--primary); }
+    .hero-sub {
+      max-width: 540px; font-size: 1.05rem;
+      color: var(--text-2); line-height: 1.7; margin-bottom: 44px;
+    }
+    .input-wrapper {
+      width: 100%; max-width: 620px;
+      background: var(--surface); border: 1.5px solid var(--border);
+      border-radius: 12px; display: flex;
+      box-shadow: var(--shadow-md); overflow: hidden;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .input-wrapper:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(26,86,219,.12), var(--shadow-md);
+    }
+    .input-icon { display: flex; align-items: center; padding: 0 16px; color: var(--text-3); }
+    #target-input {
+      flex: 1; border: none; outline: none;
+      padding: 16px 4px;
+      font-family: 'DM Mono', monospace; font-size: .9rem;
+      color: var(--text); background: transparent;
+    }
+    #target-input::placeholder { color: var(--text-3); }
+    #scan-btn {
+      margin: 6px; padding: 10px 28px;
+      background: var(--primary); color: #fff;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 600; font-size: .9rem;
+      border: none; border-radius: 8px;
+      cursor: pointer; white-space: nowrap;
+      transition: background .2s, transform .1s;
+    }
+    #scan-btn:hover  { background: var(--primary-dark); }
+    #scan-btn:active { transform: scale(.97); }
+    .hint { margin-top: 14px; font-size: .78rem; color: var(--text-3); }
+
+    /* SECTIONS */
+    .section { max-width: 1080px; margin: 0 auto; padding: 80px 32px; }
+    .section-label {
+      font-size: .75rem; font-weight: 600; letter-spacing: 1.5px;
+      text-transform: uppercase; color: var(--primary); margin-bottom: 8px;
+    }
+    .section-title {
+      font-size: 1.9rem; font-weight: 700;
+      letter-spacing: -.5px; margin-bottom: 40px;
+    }
+
+    /* PHASES */
+    .phases { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+    .phase-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 32px 28px;
+      position: relative; overflow: hidden;
+      transition: box-shadow .2s, transform .2s;
+    }
+    .phase-card:hover { box-shadow: var(--shadow-md); transform: translateY(-3px); }
+    .phase-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0;
+      height: 3px; border-radius: 16px 16px 0 0;
+    }
+    .phase-card.passive::before { background: var(--success); }
+    .phase-card.active::before  { background: var(--danger); }
+    .phase-card.report::before  { background: var(--primary); }
+    .phase-icon {
+      width: 48px; height: 48px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem; margin-bottom: 20px;
+    }
+    .passive .phase-icon { background: #f0fdf4; }
+    .active  .phase-icon { background: #fef2f2; }
+    .report  .phase-icon { background: #eff6ff; }
+    .phase-num { font-size: .75rem; font-weight: 600; color: var(--text-3); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+    .phase-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 12px; }
+    .phase-desc { font-size: .88rem; color: var(--text-2); line-height: 1.65; margin-bottom: 20px; }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag { font-size: .7rem; font-weight: 600; padding: 4px 10px; border-radius: 6px; }
+    .passive .tag { background: #d1fae5; color: #065f46; }
+    .active  .tag { background: #fee2e2; color: #991b1b; }
+    .report  .tag { background: #dbeafe; color: #1e40af; }
+
+    /* OWASP */
+    .owasp-section {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 80px 32px;
+    }
+    .owasp-inner { max-width: 1080px; margin: 0 auto; }
+    .owasp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+    .owasp-item {
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px 18px; background: var(--bg);
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .owasp-item:hover { border-color: #bfdbfe; box-shadow: 0 2px 8px rgba(26,86,219,.08); }
+    .owasp-id { font-family: 'DM Mono', monospace; font-size: .7rem; font-weight: 500; color: var(--primary); margin-bottom: 4px; }
+    .owasp-name { font-size: .88rem; font-weight: 600; color: var(--text); }
+
+    /* DISCLAIMER */
+    .disclaimer { max-width: 680px; margin: 0 auto; padding: 60px 32px; }
+    .disclaimer-box {
+      background: #fffbeb; border: 1px solid #fde68a;
+      border-radius: 12px; padding: 20px 24px;
+      display: flex; gap: 14px; align-items: flex-start;
+    }
+    .disclaimer-icon { font-size: 1.2rem; flex-shrink: 0; margin-top: 1px; }
+    .disclaimer-box p { font-size: .82rem; color: #92400e; line-height: 1.65; }
+
+    /* FOOTER */
+    footer {
+      border-top: 1px solid var(--border); padding: 24px 48px;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: .78rem; color: var(--text-3);
+    }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+    .hero > * { animation: fadeUp .5s ease both; }
+    .hero > *:nth-child(1) { animation-delay: .05s; }
+    .hero > *:nth-child(2) { animation-delay: .12s; }
+    .hero > *:nth-child(3) { animation-delay: .2s; }
+    .hero > *:nth-child(4) { animation-delay: .28s; }
+    .hero > *:nth-child(5) { animation-delay: .36s; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">Guardian <span>ZAP</span></div>
+  <div class="nav-center">Powered by OWASP ZAP</div>
+  <div id="zap-badge">
+    <div id="zap-dot"></div>
+    <span id="zap-text">Checking ZAP...</span>
+  </div>
+</nav>
+
+<section class="hero">
+  <div class="hero-badge">
+    <div class="hero-badge-dot"></div>
+    OWASP Top 10 · CVE Mapping · Active + Passive Scan
+  </div>
+  <h1>Find Every <em>Vulnerability</em><br>Before Attackers Do</h1>
+  <p class="hero-sub">
+    Enter a URL, domain, or IP address. Guardian ZAP runs a full ZAP-powered spider, passive analysis, and active OWASP attack suite — then delivers a clean, actionable report with CVE references.
+  </p>
+  <div class="input-wrapper">
+    <div class="input-icon">🔍</div>
+    <input type="text" id="target-input" placeholder="example.com  or  192.168.1.1  or  https://..." autocomplete="off" />
+    <button id="scan-btn">Start Scan →</button>
+  </div>
+  <div class="hint">Only scan systems you own or have explicit written permission to test</div>
+</section>
+
+<div class="section">
+  <div class="section-label">How it works</div>
+  <div class="section-title">Three phases. One complete picture.</div>
+  <div class="phases">
+    <div class="phase-card passive">
+      <div class="phase-icon">🕷️</div>
+      <div class="phase-num">Phase 01</div>
+      <div class="phase-title">Spider + Passive Scan</div>
+      <p class="phase-desc">ZAP crawls every link, form, and endpoint on the target. The passive scanner silently observes all HTTP traffic — no attack payloads sent. Zero risk to the target.</p>
+      <div class="tag-list">
+        <span class="tag">Missing Headers</span>
+        <span class="tag">Cookie Flags</span>
+        <span class="tag">Info Leaks</span>
+        <span class="tag">SSL/TLS Issues</span>
+      </div>
+    </div>
+    <div class="phase-card active">
+      <div class="phase-icon">⚡</div>
+      <div class="phase-num">Phase 02</div>
+      <div class="phase-title">Active Attack Scan</div>
+      <p class="phase-desc">Real attack payloads are fired against the target. This probes every discovered parameter for high-severity vulnerabilities mapped directly to OWASP Top 10 categories.</p>
+      <div class="tag-list">
+        <span class="tag">SQL Injection</span>
+        <span class="tag">XSS</span>
+        <span class="tag">Path Traversal</span>
+        <span class="tag">SSRF</span>
+        <span class="tag">CSRF</span>
+        <span class="tag">Command Inj.</span>
+      </div>
+    </div>
+    <div class="phase-card report">
+      <div class="phase-icon">📊</div>
+      <div class="phase-num">Phase 03</div>
+      <div class="phase-title">Report + CVE Mapping</div>
+      <p class="phase-desc">Every finding is mapped to its OWASP Top 10 category and enriched with real-world CVE references. A risk meter scores your overall exposure. Download the full report as PDF.</p>
+      <div class="tag-list">
+        <span class="tag">Risk Meter</span>
+        <span class="tag">CVE IDs</span>
+        <span class="tag">OWASP Category</span>
+        <span class="tag">PDF Export</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="owasp-section">
+  <div class="owasp-inner">
+    <div class="section-label">Coverage</div>
+    <div class="section-title">OWASP Top 10 (2021)</div>
+    <div class="owasp-grid">
+      <div class="owasp-item"><div class="owasp-id">A01:2021</div><div class="owasp-name">Broken Access Control</div></div>
+      <div class="owasp-item"><div class="owasp-id">A02:2021</div><div class="owasp-name">Cryptographic Failures</div></div>
+      <div class="owasp-item"><div class="owasp-id">A03:2021</div><div class="owasp-name">Injection (SQLi, XSS)</div></div>
+      <div class="owasp-item"><div class="owasp-id">A04:2021</div><div class="owasp-name">Insecure Design</div></div>
+      <div class="owasp-item"><div class="owasp-id">A05:2021</div><div class="owasp-name">Security Misconfiguration</div></div>
+      <div class="owasp-item"><div class="owasp-id">A06:2021</div><div class="owasp-name">Vulnerable Components</div></div>
+      <div class="owasp-item"><div class="owasp-id">A07:2021</div><div class="owasp-name">Auth Failures</div></div>
+      <div class="owasp-item"><div class="owasp-id">A08:2021</div><div class="owasp-name">Software Integrity Failures</div></div>
+      <div class="owasp-item"><div class="owasp-id">A09:2021</div><div class="owasp-name">Logging & Monitoring Failures</div></div>
+      <div class="owasp-item"><div class="owasp-id">A10:2021</div><div class="owasp-name">Server-Side Request Forgery</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="disclaimer">
+  <div class="disclaimer-box">
+    <div class="disclaimer-icon">⚠️</div>
+    <p><strong>Legal Notice —</strong> Only scan websites, servers, or IP addresses that you own or have explicit written authorization to test. Unauthorized scanning is illegal in most jurisdictions and may violate computer fraud laws. Guardian ZAP and its authors are not responsible for misuse.</p>
+  </div>
+</div>
+
+<footer>
+  <span>Guardian ZAP v1.0 — Automated Web Vulnerability Scanner</span>
+  <span>OWASP Top 10 · 2021</span>
+</footer>
+
+<script>
+  async function checkZap() {
+    try {
+      const res = await fetch('http://localhost:5000/zap-status');
+      const data = await res.json();
+      const dot = document.getElementById('zap-dot');
+      const txt = document.getElementById('zap-text');
+      if (data.connected) {
+        dot.className = 'online';
+        txt.textContent = `ZAP ${data.version} connected`;
+      } else {
+        dot.className = 'offline';
+        txt.textContent = 'ZAP offline';
+      }
+    } catch {
+      document.getElementById('zap-dot').className = 'offline';
+      document.getElementById('zap-text').textContent = 'ZAP offline';
+    }
+  }
+  checkZap();
+  setInterval(checkZap, 10000);
+
+  document.getElementById('scan-btn').addEventListener('click', launchScan);
+  document.getElementById('target-input').addEventListener('keydown', e => { if (e.key === 'Enter') launchScan(); });
+
+  async function launchScan() {
+    const target = document.getElementById('target-input').value.trim();
+    if (!target) { document.getElementById('target-input').focus(); return; }
+    try {
+      const res  = await fetch('http://localhost:5000/start-scan', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ target })
+      });
+      const data = await res.json();
+      if (data.scan_id) {
+        window.location.href = `scan.html?id=${data.scan_id}`;
+      } else {
+        alert('Failed to start scan: ' + (data.error || 'Unknown error'));
+      }
+    } catch (e) {
+      alert('Cannot connect to backend. Is app.py running?\n\nRun: python app.py');
+    }
+  }
+</script>
+</body>
+</html>

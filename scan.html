@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scanning — Guardian ZAP</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:          #f8f9fb;
+      --surface:     #ffffff;
+      --border:      #e2e6ec;
+      --primary:     #1a56db;
+      --primary-dark:#1341b0;
+      --danger:      #e02424;
+      --success:     #057a55;
+      --warning:     #d97706;
+      --text:        #111827;
+      --text-2:      #4b5563;
+      --text-3:      #9ca3af;
+      --shadow:      0 1px 3px rgba(0,0,0,.08);
+      --shadow-md:   0 4px 20px rgba(0,0,0,.1);
+    }
+    body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* NAV */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      background: rgba(255,255,255,.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 48px; height: 64px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo { font-size: 1.25rem; font-weight: 700; color: var(--text); letter-spacing: -.5px; text-decoration: none; }
+    .logo span { color: var(--primary); }
+
+    /* MAIN */
+    .scan-page {
+      min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 100px 24px 60px;
+      background: linear-gradient(160deg, #eef2ff 0%, #f8f9fb 100%);
+    }
+    .scan-container { width: 100%; max-width: 680px; }
+
+    /* TARGET BOX */
+    .target-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 22px;
+      display: flex; align-items: center; gap: 14px;
+      margin-bottom: 32px; box-shadow: var(--shadow);
+    }
+    .target-label-pill {
+      background: #eff6ff; color: var(--primary);
+      font-size: .7rem; font-weight: 600; padding: 4px 10px;
+      border-radius: 6px; white-space: nowrap; letter-spacing: .3px;
+    }
+    .target-value {
+      font-family: 'DM Mono', monospace; font-size: .88rem;
+      color: var(--text); word-break: break-all;
+    }
+
+    /* SCAN ANIMATION */
+    .scan-anim-wrap {
+      display: flex; justify-content: center; margin-bottom: 32px;
+    }
+    .scan-anim {
+      width: 100px; height: 100px; position: relative;
+    }
+    .spin-ring {
+      position: absolute; inset: 0; border-radius: 50%;
+      border: 3px solid transparent;
+    }
+    .spin-ring-1 {
+      border-top-color: var(--primary);
+      animation: spin 1.2s linear infinite;
+    }
+    .spin-ring-2 {
+      inset: 12px;
+      border-top-color: #93c5fd;
+      animation: spin 1.8s linear infinite reverse;
+    }
+    .spin-ring-3 {
+      inset: 24px;
+      border-top-color: #dbeafe;
+      animation: spin 2.4s linear infinite;
+    }
+    .scan-icon {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.6rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* STAGES */
+    .stages {
+      display: flex; gap: 0;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+      margin-bottom: 28px; box-shadow: var(--shadow);
+    }
+    .stage-item {
+      flex: 1; padding: 16px 10px; text-align: center;
+      border-right: 1px solid var(--border);
+      position: relative; transition: background .25s;
+    }
+    .stage-item:last-child { border-right: none; }
+    .stage-item.active  { background: #eff6ff; }
+    .stage-item.done    { background: #f0fdf4; }
+    .stage-icon-el { font-size: 1.1rem; display: block; margin-bottom: 4px; }
+    .stage-name {
+      font-size: .7rem; font-weight: 600; color: var(--text-3);
+      letter-spacing: .5px;
+    }
+    .stage-item.active .stage-name { color: var(--primary); }
+    .stage-item.done   .stage-name { color: var(--success); }
+    .stage-bar {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      height: 2px; background: transparent; transition: background .3s;
+    }
+    .stage-item.active .stage-bar { background: var(--primary); animation: barPulse 1.5s infinite; }
+    .stage-item.done   .stage-bar { background: var(--success); }
+    @keyframes barPulse { 0%,100%{opacity:1;} 50%{opacity:.3;} }
+
+    /* PROGRESS */
+    .progress-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 24px 28px;
+      margin-bottom: 20px; box-shadow: var(--shadow);
+    }
+    .progress-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px;
+    }
+    .progress-label { font-size: .85rem; font-weight: 600; color: var(--text-2); }
+    .progress-pct { font-size: 1.6rem; font-weight: 700; color: var(--primary); line-height: 1; }
+    .progress-track {
+      height: 8px; background: #e5e7eb; border-radius: 999px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), #60a5fa);
+      border-radius: 999px;
+      transition: width .8s cubic-bezier(.4,0,.2,1);
+      width: 0%;
+    }
+
+    /* LOG */
+    .log-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px 24px;
+      min-height: 110px; max-height: 160px;
+      overflow-y: auto; margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+    .log-line {
+      font-size: .82rem; color: var(--text-3);
+      line-height: 1.7; display: flex; gap: 10px; align-items: flex-start;
+    }
+    .log-line.current { color: var(--text-2); font-weight: 500; }
+    .log-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--text-3); flex-shrink: 0; margin-top: 7px;
+    }
+    .log-line.current .log-dot { background: var(--primary); animation: barPulse 1s infinite; }
+
+    /* COMPLETE */
+    #complete-banner {
+      display: none;
+      background: #f0fdf4; border: 1px solid #bbf7d0;
+      border-radius: 12px; padding: 28px; text-align: center;
+    }
+    #complete-banner h2 { font-size: 1.4rem; font-weight: 700; color: var(--success); margin-bottom: 8px; }
+    #complete-banner p { font-size: .88rem; color: var(--text-2); margin-bottom: 20px; }
+    #view-report-btn {
+      padding: 12px 32px;
+      background: var(--primary); color: #fff;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 600; font-size: .95rem;
+      border: none; border-radius: 8px;
+      cursor: pointer; text-decoration: none; display: inline-block;
+      transition: background .2s;
+    }
+    #view-report-btn:hover { background: var(--primary-dark); }
+
+    /* ERROR */
+    #error-banner {
+      display: none;
+      background: #fef2f2; border: 1px solid #fecaca;
+      border-radius: 12px; padding: 24px; text-align: center;
+    }
+    #error-banner h2 { font-size: 1.2rem; font-weight: 700; color: var(--danger); margin-bottom: 8px; }
+    #error-msg { font-size: .85rem; color: var(--text-2); font-family: 'DM Mono', monospace; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="logo">Guardian <span>ZAP</span></a>
+</nav>
+
+<div class="scan-page">
+  <div class="scan-container">
+
+    <div class="target-box">
+      <div class="target-label-pill">Target</div>
+      <div class="target-value" id="target-display">Loading...</div>
+    </div>
+
+    <div class="scan-anim-wrap" id="radar-wrap">
+      <div class="scan-anim">
+        <div class="spin-ring spin-ring-1"></div>
+        <div class="spin-ring spin-ring-2"></div>
+        <div class="spin-ring spin-ring-3"></div>
+        <div class="scan-icon">🔍</div>
+      </div>
+    </div>
+
+    <div class="stages">
+      <div class="stage-item" id="stage-spider">
+        <span class="stage-icon-el">🕷️</span>
+        <div class="stage-name">Spider</div>
+        <div class="stage-bar"></div>
+      </div>
+      <div class="stage-item" id="stage-passive">
+        <span class="stage-icon-el">👁️</span>
+        <div class="stage-name">Passive</div>
+        <div class="stage-bar"></div>
+      </div>
+      <div class="stage-item" id="stage-active">
+        <span class="stage-icon-el">⚡</span>
+        <div class="stage-name">Active</div>
+        <div class="stage-bar"></div>
+      </div>
+      <div class="stage-item" id="stage-collecting">
+        <span class="stage-icon-el">📊</span>
+        <div class="stage-name">Analyzing</div>
+        <div class="stage-bar"></div>
+      </div>
+    </div>
+
+    <div class="progress-card">
+      <div class="progress-header">
+        <span class="progress-label">Scan Progress</span>
+        <span class="progress-pct" id="pct-display">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </div>
+
+    <div class="log-card" id="log-box">
+      <div class="log-line current">
+        <span class="log-dot"></span>
+        <span>Initializing scan...</span>
+      </div>
+    </div>
+
+    <div id="complete-banner">
+      <h2>✓ Scan Complete</h2>
+      <p id="alert-summary">Loading results...</p>
+      <a href="#" id="view-report-btn">View Full Report →</a>
+    </div>
+
+    <div id="error-banner">
+      <h2>Scan Error</h2>
+      <div id="error-msg"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const scanId = params.get('id');
+  let pollInterval;
+  const stageOrder = ['spider', 'passive', 'active', 'collecting', 'done'];
+  let lastStage = '';
+
+  if (!scanId) window.location.href = 'index.html';
+
+  function setProgress(pct) {
+    document.getElementById('progress-fill').style.width = pct + '%';
+    document.getElementById('pct-display').textContent = pct + '%';
+  }
+
+  function addLog(msg) {
+    const box = document.getElementById('log-box');
+    const prev = box.querySelector('.current');
+    if (prev) prev.classList.remove('current');
+    const line = document.createElement('div');
+    line.className = 'log-line current';
+    line.innerHTML = `<span class="log-dot"></span><span>${msg}</span>`;
+    box.appendChild(line);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function updateStages(stage) {
+    if (stage === lastStage) return;
+    lastStage = stage;
+    const idx = stageOrder.indexOf(stage);
+    stageOrder.forEach((s, i) => {
+      const el = document.getElementById('stage-' + s);
+      if (!el) return;
+      el.classList.remove('active', 'done');
+      if (i < idx)  el.classList.add('done');
+      if (i === idx) el.classList.add('active');
+    });
+  }
+
+  async function poll() {
+    try {
+      const res  = await fetch(`http://localhost:5000/scan-status/${scanId}`);
+      const data = await res.json();
+
+      document.getElementById('target-display').textContent = data.target || '...';
+      setProgress(data.progress || 0);
+      updateStages(data.stage || 'spider');
+
+      const currentMsg = document.querySelector('.log-line.current span:last-child')?.textContent;
+      if (data.message && data.message !== currentMsg) addLog(data.message);
+
+      if (data.status === 'complete') {
+        clearInterval(pollInterval);
+        document.getElementById('radar-wrap').style.opacity = '0.2';
+        const high = data.alerts.filter(a => a.risk === 'High').length;
+        const med  = data.alerts.filter(a => a.risk === 'Medium').length;
+        const low  = data.alerts.filter(a => a.risk === 'Low').length;
+        document.getElementById('alert-summary').textContent =
+          `Found ${data.alerts.length} issues — ${high} High · ${med} Medium · ${low} Low · Risk: ${data.risk_level} (${data.risk_score}/100)`;
+        document.getElementById('view-report-btn').href = `report.html?id=${scanId}`;
+        document.getElementById('complete-banner').style.display = 'block';
+        updateStages('done'); setProgress(100);
+      }
+
+      if (data.status === 'error') {
+        clearInterval(pollInterval);
+        document.getElementById('error-msg').textContent = data.error || 'Unknown error';
+        document.getElementById('error-banner').style.display = 'block';
+      }
+    } catch (e) { console.error('Poll error', e); }
+  }
+
+  poll();
+  pollInterval = setInterval(poll, 3000);
+</script>
+</body>
+</html>

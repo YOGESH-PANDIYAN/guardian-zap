@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Report — Guardian ZAP</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:          #f8f9fb;
+      --surface:     #ffffff;
+      --border:      #e2e6ec;
+      --primary:     #1a56db;
+      --primary-dark:#1341b0;
+      --danger:      #dc2626;
+      --warning:     #d97706;
+      --caution:     #ca8a04;
+      --success:     #16a34a;
+      --info:        #2563eb;
+      --text:        #111827;
+      --text-2:      #4b5563;
+      --text-3:      #9ca3af;
+      --shadow:      0 1px 3px rgba(0,0,0,.08);
+      --shadow-md:   0 4px 20px rgba(0,0,0,.1);
+    }
+    body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); }
+
+    /* NAV */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      background: rgba(255,255,255,.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 48px; height: 64px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo { font-size: 1.25rem; font-weight: 700; color: var(--text); text-decoration: none; letter-spacing: -.5px; }
+    .logo span { color: var(--primary); }
+    .nav-right { display: flex; gap: 10px; align-items: center; }
+    .btn {
+      padding: 9px 20px; font-family: 'DM Sans', sans-serif;
+      font-weight: 600; font-size: .875rem;
+      border-radius: 8px; cursor: pointer;
+      text-decoration: none; display: inline-block;
+      transition: .15s; border: 1.5px solid transparent;
+    }
+    .btn-outline { border-color: var(--border); background: var(--surface); color: var(--text-2); }
+    .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-dark); }
+
+    /* MAIN */
+    .report-page {
+      max-width: 960px; margin: 0 auto;
+      padding: 88px 32px 80px;
+    }
+
+    /* HEADER */
+    .report-header {
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 32px;
+    }
+    .report-eyebrow {
+      font-size: .75rem; font-weight: 600; letter-spacing: 1px;
+      text-transform: uppercase; color: var(--primary);
+      margin-bottom: 8px;
+    }
+    .report-title {
+      font-size: 1.9rem; font-weight: 700;
+      letter-spacing: -.5px; margin-bottom: 6px;
+      font-family: 'DM Mono', monospace;
+      word-break: break-all;
+    }
+    .report-meta { font-size: .82rem; color: var(--text-3); }
+
+    /* RISK METER */
+    .risk-section {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 28px 32px;
+      margin-bottom: 24px; box-shadow: var(--shadow);
+      display: grid; grid-template-columns: 1fr auto;
+      gap: 28px; align-items: center;
+    }
+    .risk-label { font-size: .78rem; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 14px; }
+    .risk-track {
+      height: 14px; border-radius: 999px;
+      background: #f3f4f6; overflow: hidden; margin-bottom: 8px;
+      border: 1px solid var(--border);
+    }
+    .risk-fill { height: 100%; border-radius: 999px; transition: width 1.5s cubic-bezier(.4,0,.2,1); width: 0%; }
+    .risk-ticks { display: flex; justify-content: space-between; font-size: .68rem; color: var(--text-3); font-weight: 500; }
+    .risk-badge { text-align: center; min-width: 140px; }
+    .risk-score-num { font-size: 3.5rem; font-weight: 700; line-height: 1; }
+    .risk-score-label { font-size: 1rem; font-weight: 700; letter-spacing: .5px; margin-top: 2px; }
+    .risk-out-of { font-size: .72rem; color: var(--text-3); margin-top: 2px; }
+
+    /* SUMMARY CARDS */
+    .summary-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 12px; margin-bottom: 32px;
+    }
+    .summary-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px 16px; text-align: center;
+      box-shadow: var(--shadow);
+    }
+    .card-count { font-size: 2.5rem; font-weight: 700; line-height: 1; }
+    .card-label { font-size: .72rem; font-weight: 600; color: var(--text-3); margin-top: 4px; text-transform: uppercase; letter-spacing: .5px; }
+    .high-color   { color: var(--danger); }
+    .medium-color { color: var(--warning); }
+    .low-color    { color: var(--caution); }
+    .info-color   { color: var(--text-3); }
+
+    /* FINDINGS */
+    .findings-group { margin-bottom: 28px; }
+    .section-head {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 14px; padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-head h2 { font-size: 1rem; font-weight: 700; }
+    .count-badge {
+      font-size: .72rem; font-weight: 600;
+      padding: 3px 10px; border-radius: 999px;
+    }
+
+    .finding-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; margin-bottom: 8px; overflow: hidden;
+      transition: box-shadow .15s;
+    }
+    .finding-card:hover { box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+
+    .finding-header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 16px 20px; cursor: pointer; user-select: none;
+    }
+    .finding-sev-pill {
+      font-size: .68rem; font-weight: 700;
+      padding: 3px 10px; border-radius: 999px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .finding-name { font-size: .95rem; font-weight: 600; flex: 1; color: var(--text); }
+    .finding-owasp { font-size: .72rem; color: var(--text-3); white-space: nowrap; }
+    .expand-arrow { font-size: .75rem; color: var(--text-3); transition: transform .25s; }
+    .finding-card.open .expand-arrow { transform: rotate(180deg); }
+
+    .finding-body {
+      display: none; padding: 0 20px 20px;
+      border-top: 1px solid var(--border);
+      background: #fafafa;
+    }
+    .finding-card.open .finding-body { display: block; }
+
+    .detail-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 16px; margin-top: 16px;
+    }
+    .detail-item {}
+    .full-width { grid-column: 1 / -1; }
+    .detail-key {
+      font-size: .7rem; font-weight: 700;
+      color: var(--text-3); text-transform: uppercase;
+      letter-spacing: .6px; margin-bottom: 5px;
+    }
+    .detail-val { font-size: .85rem; color: var(--text-2); line-height: 1.55; }
+    .detail-val.mono { font-family: 'DM Mono', monospace; font-size: .78rem; word-break: break-all; }
+
+    .cve-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .cve-tag {
+      font-family: 'DM Mono', monospace; font-size: .68rem; font-weight: 500;
+      padding: 3px 9px; border-radius: 6px;
+      background: #fef2f2; color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+
+    /* EMPTY */
+    .empty-state {
+      text-align: center; padding: 56px 32px;
+      font-size: .9rem; color: var(--text-3);
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    /* LOADING */
+    #loading-screen {
+      position: fixed; inset: 0; z-index: 200;
+      background: var(--bg);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 16px;
+    }
+    .loading-text { font-size: .9rem; font-weight: 600; color: var(--text-2); }
+    .loading-spinner {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 3px solid var(--border);
+      border-top-color: var(--primary);
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<div id="loading-screen">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">Loading report...</div>
+</div>
+
+<nav>
+  <a href="index.html" class="logo">Guardian <span>ZAP</span></a>
+  <div class="nav-right">
+    <a href="index.html" class="btn btn-outline">← New Scan</a>
+    <button class="btn btn-primary" id="dl-btn" onclick="downloadPDF()">↓ Download PDF</button>
+  </div>
+</nav>
+
+<div class="report-page" id="report-page" style="display:none">
+
+  <div class="report-header">
+    <div class="report-eyebrow">Vulnerability Scan Report</div>
+    <div class="report-title" id="report-title">Loading...</div>
+    <div class="report-meta" id="report-meta"></div>
+  </div>
+
+  <div class="risk-section">
+    <div>
+      <div class="risk-label">Overall Risk Score</div>
+      <div class="risk-track"><div class="risk-fill" id="risk-fill"></div></div>
+      <div class="risk-ticks">
+        <span>0</span><span>Minimal</span><span>Low</span><span>Medium</span><span>High</span><span>Critical</span><span>100</span>
+      </div>
+    </div>
+    <div class="risk-badge">
+      <div class="risk-score-num" id="risk-num">—</div>
+      <div class="risk-score-label" id="risk-lbl">—</div>
+      <div class="risk-out-of">out of 100</div>
+    </div>
+  </div>
+
+  <div class="summary-grid">
+    <div class="summary-card">
+      <div class="card-count high-color" id="cnt-high">0</div>
+      <div class="card-label">High</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-count medium-color" id="cnt-med">0</div>
+      <div class="card-label">Medium</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-count low-color" id="cnt-low">0</div>
+      <div class="card-label">Low</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-count info-color" id="cnt-info">0</div>
+      <div class="card-label">Info</div>
+    </div>
+  </div>
+
+  <div id="findings-container"></div>
+
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const scanId = params.get('id');
+  if (!scanId) window.location.href = 'index.html';
+
+  const RISK_COLORS = {
+    CRITICAL: { text: '#dc2626', bar: 'linear-gradient(90deg, #fbbf24, #dc2626)', bg: '#fef2f2' },
+    HIGH:     { text: '#d97706', bar: 'linear-gradient(90deg, #86efac, #d97706)', bg: '#fffbeb' },
+    MEDIUM:   { text: '#ca8a04', bar: 'linear-gradient(90deg, #86efac, #ca8a04)', bg: '#fefce8' },
+    LOW:      { text: '#16a34a', bar: 'linear-gradient(90deg, #86efac, #16a34a)', bg: '#f0fdf4' },
+    MINIMAL:  { text: '#2563eb', bar: 'linear-gradient(90deg, #bfdbfe, #2563eb)', bg: '#eff6ff' }
+  };
+
+  const SEV = {
+    High:          { text: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
+    Medium:        { text: '#d97706', bg: '#fffbeb', border: '#fde68a' },
+    Low:           { text: '#ca8a04', bg: '#fefce8', border: '#fef08a' },
+    Informational: { text: '#6b7280', bg: '#f3f4f6', border: '#e5e7eb' }
+  };
+
+  async function loadReport() {
+    try {
+      const res  = await fetch(`http://localhost:5000/scan-status/${scanId}`);
+      const data = await res.json();
+
+      if (data.status !== 'complete') {
+        window.location.href = `scan.html?id=${scanId}`; return;
+      }
+
+      document.getElementById('loading-screen').style.display = 'none';
+      document.getElementById('report-page').style.display = 'block';
+
+      document.getElementById('report-title').textContent = data.target;
+      document.getElementById('report-meta').textContent =
+        `Scan ID: ${scanId.substring(0,8).toUpperCase()}  ·  Completed: ${new Date(data.completed_at).toLocaleString()}  ·  ${data.alerts.length} total findings`;
+
+      // Risk meter
+      const rl = data.risk_level;
+      const rs = data.risk_score;
+      const rc = RISK_COLORS[rl] || RISK_COLORS.MINIMAL;
+      document.getElementById('risk-num').textContent = rs;
+      document.getElementById('risk-num').style.color = rc.text;
+      document.getElementById('risk-lbl').textContent = rl;
+      document.getElementById('risk-lbl').style.color = rc.text;
+      const fill = document.getElementById('risk-fill');
+      fill.style.background = rc.bar;
+      setTimeout(() => { fill.style.width = rs + '%'; }, 200);
+
+      // Summary
+      const alerts = data.alerts;
+      document.getElementById('cnt-high').textContent = alerts.filter(a => a.risk === 'High').length;
+      document.getElementById('cnt-med').textContent  = alerts.filter(a => a.risk === 'Medium').length;
+      document.getElementById('cnt-low').textContent  = alerts.filter(a => a.risk === 'Low').length;
+      document.getElementById('cnt-info').textContent = alerts.filter(a => a.risk === 'Informational').length;
+
+      // Findings
+      const container = document.getElementById('findings-container');
+      if (!alerts.length) {
+        container.innerHTML = `<div class="empty-state">✅ No vulnerabilities detected. The target appears clean.</div>`;
+        return;
+      }
+
+      ['High', 'Medium', 'Low', 'Informational'].forEach(sev => {
+        const group = alerts.filter(a => a.risk === sev);
+        if (!group.length) return;
+        const sc = SEV[sev];
+        const wrapper = document.createElement('div');
+        wrapper.className = 'findings-group';
+
+        const head = document.createElement('div');
+        head.className = 'section-head';
+        head.innerHTML = `
+          <h2 style="color:${sc.text}">${sev} Severity</h2>
+          <span class="count-badge" style="background:${sc.bg};color:${sc.text};border:1px solid ${sc.border}">${group.length} issue${group.length > 1 ? 's' : ''}</span>
+        `;
+        wrapper.appendChild(head);
+
+        group.forEach((alert, idx) => {
+          const card = document.createElement('div');
+          card.className = 'finding-card';
+          const cveHtml = alert.cve_examples && alert.cve_examples.length
+            ? `<div class="cve-tags">${alert.cve_examples.map(c => `<span class="cve-tag">${c}</span>`).join('')}</div>`
+            : `<span style="color:var(--text-3);font-size:.8rem">None mapped</span>`;
+
+          card.innerHTML = `
+            <div class="finding-header" onclick="toggleCard(this)">
+              <span class="finding-sev-pill" style="background:${sc.bg};color:${sc.text};border:1px solid ${sc.border}">${sev}</span>
+              <div class="finding-name">${idx + 1}. ${alert.name}</div>
+              <div class="finding-owasp">${alert.owasp}</div>
+              <div class="expand-arrow">▾</div>
+            </div>
+            <div class="finding-body">
+              <div class="detail-grid">
+                <div class="detail-item full-width">
+                  <div class="detail-key">Description</div>
+                  <div class="detail-val">${alert.description}</div>
+                </div>
+                <div class="detail-item">
+                  <div class="detail-key">OWASP Category</div>
+                  <div class="detail-val">${alert.owasp}</div>
+                </div>
+                <div class="detail-item">
+                  <div class="detail-key">Confidence</div>
+                  <div class="detail-val">${alert.confidence}</div>
+                </div>
+                <div class="detail-item full-width">
+                  <div class="detail-key">Affected URL</div>
+                  <div class="detail-val mono">${alert.url}</div>
+                </div>
+                ${alert.param ? `<div class="detail-item">
+                  <div class="detail-key">Vulnerable Parameter</div>
+                  <div class="detail-val mono">${alert.param}</div>
+                </div>` : ''}
+                <div class="detail-item ${alert.param ? '' : 'full-width'}">
+                  <div class="detail-key">Related CVEs</div>
+                  <div class="detail-val">${cveHtml}</div>
+                </div>
+                <div class="detail-item full-width">
+                  <div class="detail-key">Recommended Fix</div>
+                  <div class="detail-val">${alert.solution}</div>
+                </div>
+              </div>
+            </div>
+          `;
+          wrapper.appendChild(card);
+        });
+        container.appendChild(wrapper);
+      });
+    } catch(e) {
+      document.getElementById('loading-screen').innerHTML =
+        `<div style="color:#dc2626;font-weight:600">Failed to load report.<br><small style="color:#6b7280">${e.message}</small></div>`;
+    }
+  }
+
+  function toggleCard(header) {
+    header.closest('.finding-card').classList.toggle('open');
+  }
+
+  async function downloadPDF() {
+    const btn = document.getElementById('dl-btn');
+    btn.textContent = 'Generating...';
+    btn.disabled = true;
+    try {
+      const res  = await fetch(`http://localhost:5000/download-report/${scanId}`);
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href = url; a.download = `vulnradar_report_${scanId.substring(0,8)}.pdf`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (e) { alert('PDF generation failed: ' + e.message); }
+    btn.textContent = '↓ Download PDF';
+    btn.disabled = false;
+  }
+
+  loadReport();
+</script>
+</body>
+</html>
